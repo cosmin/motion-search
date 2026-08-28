@@ -78,6 +78,7 @@ else()
   )
 endif()
 target_compile_definitions(test_integration PRIVATE TEST_DATA_DIR="${TEST_DATA_DIR}")
+target_compile_definitions(test_integration PRIVATE MOTION_SEARCH_BIN="$<TARGET_FILE:motion_search>")
 gtest_discover_tests(test_integration)
 
 # Test: FFmpeg Reader Validation (only if FFmpeg is enabled)
