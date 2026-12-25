@@ -11,7 +11,7 @@
 
 class IVideoSequenceReader {
 public:
-  virtual ~IVideoSequenceReader(){};
+  virtual ~IVideoSequenceReader() {}
   virtual void read(uint8_t *pY, uint8_t *pU, uint8_t *pV) = 0;
   virtual bool eof(void) = 0;
   virtual int nframes(void) = 0;
