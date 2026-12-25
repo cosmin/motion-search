@@ -4,10 +4,13 @@
  */
 
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <string>
 #include <sys/stat.h>
+#include <vector>
 
 #include "ComplexityAnalyzer.h"
 #include "Y4MSequenceReader.h"
@@ -26,6 +29,35 @@ protected:
   unique_file_t openFile(const std::string &path) {
     FILE *fp = fopen(path.c_str(), "rb");
     return unique_file_t(fp);
+  }
+
+  std::string createTinyY4M(const std::filesystem::path &path,
+                            int frame_count) {
+    constexpr int kWidth = 16;
+    constexpr int kHeight = 16;
+    constexpr size_t kYSize = kWidth * kHeight;
+    constexpr size_t kChromaSize = (kWidth / 2) * (kHeight / 2);
+
+    std::ofstream out(path, std::ios::binary);
+    out << "YUV4MPEG2 W" << kWidth << " H" << kHeight << " F1:1 Ip A1:1 "
+        << "C420jpeg\n";
+
+    std::vector<uint8_t> y_plane(kYSize);
+    std::vector<uint8_t> u_plane(kChromaSize, 128);
+    std::vector<uint8_t> v_plane(kChromaSize, 128);
+
+    for (int frame = 0; frame < frame_count; ++frame) {
+      for (size_t i = 0; i < y_plane.size(); ++i) {
+        y_plane[i] = static_cast<uint8_t>((i + frame * 17) & 0xff);
+      }
+
+      out << "FRAME\n";
+      out.write(reinterpret_cast<const char *>(y_plane.data()), y_plane.size());
+      out.write(reinterpret_cast<const char *>(u_plane.data()), u_plane.size());
+      out.write(reinterpret_cast<const char *>(v_plane.data()), v_plane.size());
+    }
+
+    return path.string();
   }
 
   std::string test_data_dir;
@@ -266,4 +298,31 @@ TEST_F(IntegrationTest, ComplexityAnalyzer_SmallGOP) {
     EXPECT_EQ('I', info[5]->picType)
         << "Frame at GOP boundary should be I-frame";
   }
+}
+
+TEST_F(IntegrationTest, MotionSearchBinaryExitsCleanlyAfterWritingOutput) {
+  namespace fs = std::filesystem;
+
+  const fs::path temp_dir = fs::temp_directory_path();
+  const fs::path input_path = temp_dir / "motion_search_cli_exit_test.y4m";
+  const fs::path output_path = temp_dir / "motion_search_cli_exit_test.csv";
+
+  createTinyY4M(input_path, 3);
+  std::remove(output_path.c_str());
+
+  const std::string command = std::string(MOTION_SEARCH_BIN) + " --frames=1 " +
+                              input_path.string() + " " + output_path.string();
+
+  const int exit_code = std::system(command.c_str());
+
+  EXPECT_EQ(0, exit_code) << "motion_search should exit successfully";
+  ASSERT_TRUE(fileExists(output_path.string())) << "Expected output file";
+
+  std::ifstream output(output_path);
+  std::string first_line;
+  ASSERT_TRUE(std::getline(output, first_line));
+  EXPECT_FALSE(first_line.empty());
+
+  std::remove(input_path.c_str());
+  std::remove(output_path.c_str());
 }

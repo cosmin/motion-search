@@ -413,21 +413,15 @@ int main(int argc, char *argv[]) {
   motion_search::DetailLevel detail_level =
       motion_search::stringToDetailLevel(detail);
 
-  // Open output stream
-  std::unique_ptr<std::ostream> out_stream;
   std::ofstream file_stream;
 
-  if (ctx.outputFile == "-") {
-    // Use stdout
-    out_stream.reset(&std::cout);
-  } else {
+  if (ctx.outputFile != "-") {
     // Open file
     file_stream.open(ctx.outputFile);
     if (!file_stream) {
       std::cerr << "Error: Can't open output file " << ctx.outputFile << "\n";
       return 1;
     }
-    out_stream.reset(&file_stream);
   }
 
   // Create and use output writer
